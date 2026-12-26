@@ -85,7 +85,7 @@ Repository: https://github.com/pusakajeumala26/PusakaFC26
 
 ## Dokumentasi Admin
 
-Panduan fungsi panel Admin, Super Admin, import JSON, Review Struk, status bukti transfer, dan pagination tersedia di [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md).
+Panduan fungsi panel Admin, Super Admin, import JSON, Review Struk, status bukti transfer, dan pagination tersedia di [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
 ## Struktur penting
 

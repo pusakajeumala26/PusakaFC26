@@ -7,7 +7,7 @@ export const APP_VERSION = "v1.5.0";
 export const UPDATE_NOTIFICATION = {
   label: `Update ${APP_VERSION}`,
   summary: "Submit Bukti Transfer · Status Pembayaran · Struk Generator Admin",
-  href: `https://github.com/pusakajeumala26/PusakaFC26/releases/tag/${APP_VERSION}`,
+  href: `https://github.com/pusakajeumala26/PusakaFC26/releases`,
 };
 
 export const SUPER_ADMIN = {

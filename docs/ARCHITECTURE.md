@@ -1,44 +1,32 @@
 # Arsitektur PusakaFC26
 
-## Komponen produksi
+Diturunkan dari kode pada `main` (commit 372c2ef). Konfigurasi produksi **belum diverifikasi**.
 
 ```text
-Browser → Next.js/Vercel → Supabase PostgreSQL
-                       └→ Supabase Storage
+Browser -> Next.js 16 (App Router, React 19) di Vercel
+             -> PostgreSQL (Supabase) lewat Prisma 6
+             -> Supabase Storage (bukti transfer, WebP)
 ```
 
-Aplikasi tidak menggunakan WAHA, OCR, Gemini, atau service backend terpisah.
+## Data
 
-## Alur receipt user
+| Model | Isi |
+| --- | --- |
+| JerseyOrder | pesanan; nama punggung unik, nomor punggung berupa string |
+| PaymentReceipt | satu bukti transfer per pendaftar, dengan status |
+| TreasurerReceipt | struk manual yang dibuat bendahara/admin |
+| AdminLoginAttempt | pembatas percobaan login admin |
 
-1. User mengirim nama pendaftar, nomor WhatsApp, dan file gambar.
-2. API memvalidasi pendaftar, nomor, tipe file, dan batas 10 MB.
-3. API mengonversi gambar menjadi WebP dan mengunggahnya ke bucket `receipts`.
-4. API melakukan upsert satu `PaymentReceipt` per pendaftar dengan status pending.
-5. Bendahara/Super Admin memeriksa bukti secara manual dan memilih approve atau reject.
+Migrasi ada di `prisma/migrations/`.
 
-`receiptHash` adalah fingerprint SHA-256 untuk metadata saja. Tidak ada deteksi atau pemblokiran duplikat otomatis.
+## Alur bukti transfer
 
-## Alur receipt cash/manual
+Pendaftar dipilih, nomor WhatsApp dan gambar dikirim; server memvalidasi, mengubah ke WebP, mengunggah, lalu menyimpan status menunggu review. Disetujui atau ditolak secara manual; penolakan menghapus baris dan berkas. Tidak ada OCR, Gemini, atau WAHA.
 
-1. Bendahara memilih pendaftar dari dropdown searchable pada Struk Generator.
-2. API membuat gambar receipt dan mengunggahnya ke Supabase Storage.
-3. API menyimpan `TreasurerReceipt` dengan relasi `registrantId`.
-4. API melakukan upsert `PaymentReceipt` berstatus `VERIFIED`, sehingga status publik dan Admin menjadi hijau.
+## Autentikasi
 
-## Sinkronisasi tabel
+Cookie terpisah untuk admin (8 jam) dan super admin (1 jam). Logikanya di `src/lib/auth.ts`.
 
-Tabel Admin dan Status Pembayaran memakai urutan canonical `createdAt DESC, id DESC`. Nomor urut diturunkan dari urutan kebalikan `createdAt ASC, id ASC` dan dikirim oleh API publik maupun API Admin.
+## Catatan build
 
-## Penghapusan dan lifecycle file
-
-Penghapusan `JerseyOrder` menghapus `PaymentReceipt` dan `TreasurerReceipt` melalui cascade database. Endpoint Admin juga menghapus URL gambar receipt terkait dari Supabase Storage. Saat receipt user diganti, file lama dibersihkan setelah receipt baru berhasil tersimpan.
-
-## Environment produksi
-
-```env
-DATABASE_URL=...
-SUPABASE_URL=...
-SUPABASE_SERVICE_ROLE_KEY=...
-SUPABASE_STORAGE_BUCKET=receipts
-```
+`next.config.ts` memakai output standalone dan `ignoreBuildErrors: true`, sehingga error TypeScript tidak menggagalkan build.
