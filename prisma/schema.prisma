@@ -1,10 +1,7 @@
 // PusakaFC26 — Jersey Order System
 //
-// Note: The local dev database is SQLite (does not support Prisma enums),
-// so enum-like fields are stored as String and validated at the application
-// layer (see src/lib/validations.ts). The exact same schema works on
-// PostgreSQL (Railway) — when migrating to Postgres you may optionally
-// convert these String fields to native enums.
+// PostgreSQL only. Some enum-like fields are stored as String and validated in
+// the application layer (see src/lib/validations.ts).
 
 generator client {
   provider = "prisma-client-js"

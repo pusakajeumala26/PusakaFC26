@@ -8,7 +8,7 @@ Memakai Bun (ada `bun.lock`) dan **PostgreSQL** (bukan SQLite).
 # buat .env: DATABASE_URL, ADMIN_PASSWORD, ADMIN_SESSION_SECRET,
 # SUPER_ADMIN_PASSWORD, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_STORAGE_BUCKET
 bun install
-bun run db:push      # hati-hati: memakai --accept-data-loss
+bun run db:push      # menyamakan schema ke database
 bun run dev
 ```
 

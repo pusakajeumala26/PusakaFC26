@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
-import { getSuperAdminFailureState } from "@/lib/auth";
+import { getClientIP } from "@/lib/auth";
+import { SUPER_ADMIN_LOCK_MS, SUPER_ADMIN_MAX_ATTEMPTS } from "@/lib/constants";
+import { rateLimitStatus } from "@/lib/rate-limit";
 
-export async function GET() {
-  const state = await getSuperAdminFailureState();
-  const retryAfter = Math.max(0, state.lockedUntil - Date.now());
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  const state = await rateLimitStatus(
+    `super:${getClientIP(req)}`,
+    SUPER_ADMIN_MAX_ATTEMPTS,
+    SUPER_ADMIN_LOCK_MS
+  );
   return NextResponse.json({
-    locked: retryAfter > 0,
-    retryAfter,
+    locked: state.locked,
+    retryAfter: state.retryAfterMs,
   });
 }

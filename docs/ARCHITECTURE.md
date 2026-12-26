@@ -29,4 +29,11 @@ Cookie terpisah untuk admin (8 jam) dan super admin (1 jam). Logikanya di `src/l
 
 ## Catatan build
 
-`next.config.ts` memakai output standalone dan `ignoreBuildErrors: true`, sehingga error TypeScript tidak menggagalkan build.
+`next.config.ts` memakai output standalone dan memasang header keamanan. Error TypeScript menggagalkan build.
+
+## Keamanan
+
+- Secret sesi dan password admin wajib dari env; tidak ada nilai bawaan.
+- Batas percobaan login, super admin, pendaftaran, dan unggah struk disimpan di database (`src/lib/rate-limit.ts`, tabel `AdminLoginAttempt`).
+- `src/proxy.ts` menolak request API pengubah data dari origin lain.
+- Bucket struk bersifat privat; reviewer mendapat signed URL berumur 1 jam.

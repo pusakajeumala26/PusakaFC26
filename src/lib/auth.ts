@@ -7,9 +7,6 @@ import {
   SUPER_ADMIN_SESSION_COOKIE,
   SUPER_ADMIN_SESSION_MAX_AGE,
   PUBLIC_SUPER_ADMIN_SESSION_COOKIE,
-  SUPER_ADMIN_FAILURE_COOKIE,
-  SUPER_ADMIN_LOCK_MAX_AGE,
-  DEFAULT_ADMIN_PASSWORD,
   ADMIN_PASSWORD_ENV,
 } from "@/lib/constants";
 import { db } from "@/lib/db";
@@ -18,11 +15,10 @@ import { db } from "@/lib/db";
 // payload: { exp: number }
 
 function getSecret(): string {
-  return (
-    process.env.ADMIN_SESSION_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    "jc26-dev-secret-change-in-production"
-  );
+  const secret = process.env.ADMIN_SESSION_SECRET || process.env.NEXTAUTH_SECRET;
+  // Fail closed: a built-in fallback would let anyone forge a session.
+  if (!secret) throw new Error("ADMIN_SESSION_SECRET is not configured.");
+  return secret;
 }
 
 function sign(data: string): string {
@@ -44,6 +40,7 @@ export function verifySessionToken(token: string | undefined): boolean {
   if (!token) return false;
   const parts = token.split(".");
   if (parts.length !== 2) return false;
+  if (!process.env.ADMIN_SESSION_SECRET && !process.env.NEXTAUTH_SECRET) return false;
   const [payload, sig] = parts;
   const expected = sign(payload);
   // Timing-safe comparison
@@ -109,53 +106,6 @@ export async function clearPublicSuperAdminSessionCookie() {
   store.delete(PUBLIC_SUPER_ADMIN_SESSION_COOKIE);
 }
 
-type SuperAdminFailureState = { attempts: number; lockedUntil: number };
-
-function signState(payload: string): string {
-  return `${payload}.${sign(payload)}`;
-}
-
-function verifyState(value: string | undefined): SuperAdminFailureState | null {
-  if (!value) return null;
-  const [payload, signature] = value.split(".");
-  if (!payload || !signature || signature !== sign(payload)) return null;
-  try {
-    const state = JSON.parse(Buffer.from(payload, "base64url").toString()) as SuperAdminFailureState;
-    if (!Number.isInteger(state.attempts) || state.attempts < 0) return null;
-    if (!Number.isInteger(state.lockedUntil) || state.lockedUntil < 0) return null;
-    return state;
-  } catch {
-    return null;
-  }
-}
-
-export async function getSuperAdminFailureState(): Promise<SuperAdminFailureState> {
-  const store = await cookies();
-  return (
-    verifyState(store.get(SUPER_ADMIN_FAILURE_COOKIE)?.value) || {
-      attempts: 0,
-      lockedUntil: 0,
-    }
-  );
-}
-
-export async function setSuperAdminFailureState(state: SuperAdminFailureState) {
-  const payload = Buffer.from(JSON.stringify(state)).toString("base64url");
-  const store = await cookies();
-  store.set(SUPER_ADMIN_FAILURE_COOKIE, signState(payload), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: SUPER_ADMIN_LOCK_MAX_AGE,
-  });
-}
-
-export async function clearSuperAdminFailureState() {
-  const store = await cookies();
-  store.delete(SUPER_ADMIN_FAILURE_COOKIE);
-}
-
 export async function clearSessionCookie() {
   const store = await cookies();
   store.delete(ADMIN_SESSION_COOKIE);
@@ -201,7 +151,7 @@ function normalizeEnvironmentSecret(value: string): string {
 
 export function getAdminPassword(): string {
   const configured = process.env[ADMIN_PASSWORD_ENV];
-  return configured ? normalizeEnvironmentSecret(configured) : DEFAULT_ADMIN_PASSWORD;
+  return configured ? normalizeEnvironmentSecret(configured) : "";
 }
 
 export function getSuperAdminPassword(): string {
@@ -215,49 +165,6 @@ export function secretsMatch(input: string, expected: string): boolean {
     return false;
   }
   return crypto.timingSafeEqual(inputBuffer, expectedBuffer);
-}
-
-// ---- Rate limiting (per IP) ----
-export type RateLimitResult = {
-  locked: boolean;
-  remainingAttempts: number;
-  retryAfterMs: number;
-};
-
-export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
-  const since = new Date(Date.now() - 15 * 60 * 1000);
-  const recent = await db.adminLoginAttempt.findMany({
-    where: {
-      ip,
-      createdAt: { gte: since },
-      success: false,
-    },
-    orderBy: { createdAt: "desc" },
-    take: 5,
-  });
-
-  if (recent.length >= 5) {
-    const oldest = recent[recent.length - 1];
-    const retryAfterMs =
-      oldest.createdAt.getTime() + 15 * 60 * 1000 - Date.now();
-    return {
-      locked: retryAfterMs > 0,
-      remainingAttempts: 0,
-      retryAfterMs: Math.max(retryAfterMs, 0),
-    };
-  }
-
-  return {
-    locked: false,
-    remainingAttempts: 5 - recent.length,
-    retryAfterMs: 0,
-  };
-}
-
-export async function recordLoginAttempt(ip: string, success: boolean) {
-  await db.adminLoginAttempt.create({
-    data: { ip, success },
-  });
 }
 
 // ---- IP extraction ----

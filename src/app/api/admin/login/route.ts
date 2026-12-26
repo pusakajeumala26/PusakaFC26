@@ -2,21 +2,44 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { databaseUnavailableResponse } from "@/lib/database-error";
 import {
-  checkRateLimit,
-  recordLoginAttempt,
   getAdminPassword,
   createSessionToken,
   setSessionCookie,
   getClientIP,
+  secretsMatch,
 } from "@/lib/auth";
-import { LOGIN_LOCK_MINUTES, LOGIN_MAX_ATTEMPTS } from "@/lib/constants";
+import { consumeRateLimit, rateLimitStatus, clearRateLimit } from "@/lib/rate-limit";
+import { LOGIN_LOCK_MINUTES, LOGIN_LOCK_MS, LOGIN_MAX_ATTEMPTS } from "@/lib/constants";
 
 export async function POST(req: Request) {
-  const ip = getClientIP(req);
+  const key = getClientIP(req);
+
+  let body: { password?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Body tidak valid." }, { status: 400 });
+  }
+
+  const password = typeof body?.password === "string" ? body.password.trim() : "";
+  if (!password) {
+    return NextResponse.json(
+      { error: "Password wajib diisi." },
+      { status: 422 }
+    );
+  }
+
+  const expected = getAdminPassword();
+  if (!expected) {
+    return NextResponse.json(
+      { error: "Password admin belum dikonfigurasi." },
+      { status: 503 }
+    );
+  }
 
   let rl;
   try {
-    rl = await checkRateLimit(ip);
+    rl = await consumeRateLimit(key, LOGIN_MAX_ATTEMPTS, LOGIN_LOCK_MS);
   } catch (error) {
     return databaseUnavailableResponse("admin login rate limit", error);
   }
@@ -32,48 +55,30 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: { password?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Body tidak valid." }, { status: 400 });
-  }
-
-  const password = (body.password || "").trim();
-  if (!password) {
-    return NextResponse.json(
-      { error: "Password wajib diisi." },
-      { status: 422 }
-    );
-  }
-
-  const ok = password === getAdminPassword();
-  try {
-    await recordLoginAttempt(ip, ok);
-  } catch (error) {
-    return databaseUnavailableResponse("admin login record", error);
-  }
-
-  if (!ok) {
-    let rl2;
+  if (!secretsMatch(password, expected)) {
+    let remaining = rl.remaining;
     try {
-      rl2 = await checkRateLimit(ip);
+      remaining = (await rateLimitStatus(key, LOGIN_MAX_ATTEMPTS, LOGIN_LOCK_MS)).remaining;
     } catch (error) {
       return databaseUnavailableResponse("admin login rate limit", error);
     }
-    const remaining = rl2.remainingAttempts;
     return NextResponse.json(
       {
         error:
           remaining > 0
             ? `Password salah. Sisa percobaan: ${remaining}/${LOGIN_MAX_ATTEMPTS}.`
             : `Password salah. Akun terkunci ${LOGIN_LOCK_MINUTES} menit.`,
-        remainingAttempts: Math.max(remaining, 0),
+        remainingAttempts: remaining,
       },
       { status: 401 }
     );
   }
 
+  try {
+    await clearRateLimit(key);
+  } catch (error) {
+    return databaseUnavailableResponse("admin login record", error);
+  }
   const token = createSessionToken();
   await setSessionCookie(token);
   return NextResponse.json({ ok: true });

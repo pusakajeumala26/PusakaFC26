@@ -88,6 +88,28 @@ export async function deleteReceiptStorageObject(imageUrl: string) {
   }
 }
 
+/** Short-lived URL so reviewers can view a receipt while the bucket stays private. */
+export async function signReceiptImageUrl(imageUrl: string) {
+  const supabaseUrl = requiredEnv("SUPABASE_URL").replace(/\/$/, "");
+  const serviceKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+  const bucket = requiredEnv("SUPABASE_STORAGE_BUCKET");
+  const publicPrefix = `${supabaseUrl}/storage/v1/object/public/${bucket}/`;
+  if (!imageUrl.startsWith(publicPrefix)) return imageUrl;
+  const path = imageUrl.slice(publicPrefix.length);
+  const response = await fetch(`${supabaseUrl}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: 3600 }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    console.error("[receipt sign]", { status: response.status, bucket });
+    return "";
+  }
+  const { signedURL } = (await response.json()) as { signedURL?: string };
+  return signedURL ? `${supabaseUrl}/storage/v1${signedURL}` : "";
+}
+
 export async function processReceiptSubmission({
   registrantId,
   phoneNumber,
@@ -122,14 +144,14 @@ export async function processReceiptSubmission({
       create: {
         registrantId,
         phoneNumber: normalizedPhone,
-        phoneVerified: true,
+        phoneVerified: false,
         imageUrl,
         receiptHash,
         status: "PENDING_VERIFICATION",
       },
       update: {
         phoneNumber: normalizedPhone,
-        phoneVerified: true,
+        phoneVerified: false,
         imageUrl,
         receiptHash,
         status: "PENDING_VERIFICATION",

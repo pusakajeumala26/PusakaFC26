@@ -7,14 +7,23 @@ import {
   normalizeBackName,
   normalizeFullName,
 } from "@/lib/validations";
-import { isPublicSuperAdminAuthenticated } from "@/lib/auth";
+import { getClientIP, isPublicSuperAdminAuthenticated } from "@/lib/auth";
+import { consumeRateLimit } from "@/lib/rate-limit";
 
 // GET /api/orders — public: returns used entries (for Page 2 + client cache)
 export async function GET() {
   try {
     const rows = await db.jerseyOrder.findMany({
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: { paymentReceipt: { select: { status: true } } },
+      // Public endpoint: return only what the public lists render.
+      select: {
+        id: true,
+        gender: true,
+        fullName: true,
+        backName: true,
+        backNumber: true,
+        paymentReceipt: { select: { status: true } },
+      },
     });
 
     const sequenceRows = await db.jerseyOrder.findMany({
@@ -23,11 +32,11 @@ export async function GET() {
     });
     const sequenceById = new Map(sequenceRows.map((row, index) => [row.id, index + 1]));
 
-    const data = rows.map((r) => ({
+    const data = rows.map(({ paymentReceipt, ...r }) => ({
       ...r,
       sequenceNumber: sequenceById.get(r.id),
       gender: isGender(r.gender) ? r.gender : "PRIA",
-      paymentStatus: r.paymentReceipt?.status,
+      paymentStatus: paymentReceipt?.status,
     }));
 
     return NextResponse.json({ data });
@@ -38,6 +47,19 @@ export async function GET() {
 
 // POST /api/orders — public: create a new jersey order
 export async function POST(req: Request) {
+  try {
+    // Generous: many registrants can share one school or mobile-carrier IP.
+    const rl = await consumeRateLimit(`order:${getClientIP(req)}`, 30, 10 * 60 * 1000);
+    if (rl.locked) {
+      return NextResponse.json(
+        { error: "Terlalu banyak pendaftaran dari jaringan ini. Coba lagi beberapa menit lagi." },
+        { status: 429 }
+      );
+    }
+  } catch (error) {
+    return databaseUnavailableResponse("orders rate limit", error);
+  }
+
   let body: unknown;
   try {
     body = await req.json();
