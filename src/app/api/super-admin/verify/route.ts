@@ -7,9 +7,10 @@ import {
   setPublicSuperAdminSessionCookie,
 } from "@/lib/auth";
 import { SUPER_ADMIN_LOCK_MS, SUPER_ADMIN_MAX_ATTEMPTS } from "@/lib/constants";
+import { databaseUnavailableResponse } from "@/lib/database-error";
 import { clearRateLimit, consumeRateLimit, rateLimitStatus } from "@/lib/rate-limit";
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   let body: { password?: string };
   try {
     body = await req.json();
@@ -49,4 +50,12 @@ export async function POST(req: Request) {
   await clearRateLimit(key);
   await setPublicSuperAdminSessionCookie(createSuperAdminSessionToken());
   return NextResponse.json({ ok: true });
+}
+
+export async function POST(req: Request) {
+  try {
+    return await handlePost(req);
+  } catch (error) {
+    return databaseUnavailableResponse("super admin verify", error);
+  }
 }

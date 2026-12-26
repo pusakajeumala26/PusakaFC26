@@ -9,9 +9,10 @@ import {
 } from "@/lib/auth";
 
 import { LOGIN_LOCK_MS, LOGIN_MAX_ATTEMPTS } from "@/lib/constants";
+import { databaseUnavailableResponse } from "@/lib/database-error";
 import { clearRateLimit, consumeRateLimit } from "@/lib/rate-limit";
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
   }
@@ -47,4 +48,12 @@ export async function POST(req: Request) {
   await clearRateLimit(key);
   await setSuperAdminSessionCookie(createSuperAdminSessionToken());
   return NextResponse.json({ ok: true });
+}
+
+export async function POST(req: Request) {
+  try {
+    return await handlePost(req);
+  } catch (error) {
+    return databaseUnavailableResponse("admin super verify", error);
+  }
 }
