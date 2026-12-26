@@ -20,7 +20,7 @@ Repository: https://github.com/pusakajeumala26/PusakaFC26
 - Penghapusan pendaftar ikut membersihkan receipt database dan file receipt di Supabase Storage.
 - Sidebar publik menyediakan kontak Admin, Bendahara, Sekretaris, dan Super Admin.
 - API Next.js untuk orders dan operasi admin.
-- Prisma ORM dengan SQLite untuk pengembangan lokal dan PostgreSQL/Supabase untuk production.
+- Prisma ORM dengan PostgreSQL (Supabase).
 - UI mobile-first menggunakan Tailwind CSS, Radix UI, Lucide React, dan Framer Motion.
 
 ## Teknologi
@@ -28,7 +28,7 @@ Repository: https://github.com/pusakajeumala26/PusakaFC26
 - Next.js 16 dan React 19
 - TypeScript
 - Prisma 6
-- SQLite lokal melalui `DATABASE_URL`
+- PostgreSQL melalui `DATABASE_URL`
 - Tailwind CSS 4
 - Zod untuk validasi
 - Bun sebagai package manager/runtime yang direkomendasikan
@@ -36,7 +36,7 @@ Repository: https://github.com/pusakajeumala26/PusakaFC26
 ## Prasyarat
 
 - Node.js 20+ atau Bun 1.3+
-- Database SQLite lokal atau database yang kompatibel dengan konfigurasi Prisma
+- Database PostgreSQL
 
 ## Menjalankan secara lokal
 
@@ -49,7 +49,7 @@ Repository: https://github.com/pusakajeumala26/PusakaFC26
 2. Buat file `.env`:
 
    ```env
-   DATABASE_URL="file:./db/custom.db"
+   DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE"
    ADMIN_PASSWORD="ganti-dengan-password-kuat"
    ADMIN_SESSION_SECRET="ganti-dengan-secret-kuat"
    ```

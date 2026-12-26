@@ -2,10 +2,14 @@ import { NextResponse } from "next/server";
 import {
   createSuperAdminSessionToken,
   getSuperAdminPassword,
+  getClientIP,
   isAdminAuthenticated,
   secretsMatch,
   setSuperAdminSessionCookie,
 } from "@/lib/auth";
+
+import { LOGIN_LOCK_MS, LOGIN_MAX_ATTEMPTS } from "@/lib/constants";
+import { clearRateLimit, consumeRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   if (!(await isAdminAuthenticated())) {
@@ -27,10 +31,20 @@ export async function POST(req: Request) {
     );
   }
 
+  const key = `super-admin:${getClientIP(req)}`;
+  const rl = await consumeRateLimit(key, LOGIN_MAX_ATTEMPTS, LOGIN_LOCK_MS);
+  if (rl.locked) {
+    return NextResponse.json(
+      { error: "Terlalu banyak percobaan gagal. Coba lagi nanti.", retryAfter: rl.retryAfterMs },
+      { status: 429 }
+    );
+  }
+
   if (!secretsMatch(password, getSuperAdminPassword())) {
     return NextResponse.json({ error: "Password super admin salah." }, { status: 401 });
   }
 
+  await clearRateLimit(key);
   await setSuperAdminSessionCookie(createSuperAdminSessionToken());
   return NextResponse.json({ ok: true });
 }

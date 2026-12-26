@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
+import { getClientIP } from "@/lib/auth";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { processReceiptSubmission, ReceiptServiceError } from "@/lib/receipt-service";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   try {
+    const rl = await consumeRateLimit(`receipt:${getClientIP(req)}`, 10, 10 * 60 * 1000);
+    if (rl.locked) {
+      return NextResponse.json({ error: "Terlalu banyak pengiriman. Coba lagi beberapa menit lagi." }, { status: 429 });
+    }
     const form = await req.formData();
     const registrantId = String(form.get("registrantId") || "").trim();
     const phoneNumber = String(form.get("phoneNumber") || "").trim();

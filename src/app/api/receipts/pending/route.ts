@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireReceiptReviewer } from "@/lib/receipt-auth";
+import { signReceiptImageUrl } from "@/lib/receipt-service";
 
 export async function GET() {
   const auth = await requireReceiptReviewer();
@@ -10,5 +11,8 @@ export async function GET() {
     orderBy: { createdAt: "asc" },
     include: { registrant: { select: { id: true, fullName: true, backNumber: true } } },
   });
-  return NextResponse.json({ data: rows });
+  const data = await Promise.all(
+    rows.map(async (row) => ({ ...row, imageUrl: await signReceiptImageUrl(row.imageUrl) }))
+  );
+  return NextResponse.json({ data });
 }

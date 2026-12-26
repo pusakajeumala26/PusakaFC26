@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import sharp from "sharp";
 import { db } from "@/lib/db";
-import { isAdminAuthenticated } from "@/lib/auth";
+import { isSuperAdminAuthenticated } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -16,8 +16,8 @@ function requiredEnv(name: string) {
 }
 
 export async function POST(request: Request) {
-  if (!(await isAdminAuthenticated())) {
-    return NextResponse.json({ error: "Login admin diperlukan." }, { status: 401 });
+  if (!(await isSuperAdminAuthenticated())) {
+    return NextResponse.json({ error: "Verifikasi super admin diperlukan.", code: "SUPER_ADMIN_REQUIRED" }, { status: 403 });
   }
 
   try {
@@ -70,8 +70,8 @@ export async function POST(request: Request) {
       // canonical payment status in PaymentReceipt so public rows turn green.
       await tx.paymentReceipt.upsert({
         where: { registrantId },
-        create: { registrantId, phoneNumber, phoneVerified: true, imageUrl, receiptHash, status: "VERIFIED", reviewedBy: "Bendahara", reviewedAt: new Date() },
-        update: { phoneNumber, phoneVerified: true, imageUrl, receiptHash, status: "VERIFIED", reviewedBy: "Bendahara", reviewedAt: new Date() },
+        create: { registrantId, phoneNumber, phoneVerified: false, imageUrl, receiptHash, status: "VERIFIED", reviewedBy: "Bendahara", reviewedAt: new Date() },
+        update: { phoneNumber, phoneVerified: false, imageUrl, receiptHash, status: "VERIFIED", reviewedBy: "Bendahara", reviewedAt: new Date() },
       });
       return created;
     });

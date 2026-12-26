@@ -2,7 +2,7 @@
 
 export const APP_NAME = "PusakaFC26";
 export const APP_TAGLINE = "Sistem Pendaftaran Jersey";
-export const APP_VERSION = "v1.5.0";
+export const APP_VERSION = "v0.1.0";
 
 export const UPDATE_NOTIFICATION = {
   label: `Update ${APP_VERSION}`,
@@ -40,10 +40,11 @@ export const SUPER_ADMIN_PASSWORD_ENV = "SUPER_ADMIN_PASSWORD";
 export const ADMIN_SESSION_COOKIE = "jc26_admin";
 export const SUPER_ADMIN_SESSION_COOKIE = "jc26_super_admin";
 export const PUBLIC_SUPER_ADMIN_SESSION_COOKIE = "jc26_public_super_admin";
-export const SUPER_ADMIN_FAILURE_COOKIE = "jc26_super_admin_failures";
 export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 8; // 8 hours
 export const SUPER_ADMIN_SESSION_MAX_AGE = 60 * 60; // 1 hour
-export const SUPER_ADMIN_LOCK_MAX_AGE = 60 * 5; // 5 minutes
+// Public Super Admin Mode: locked for 5 minutes after 2 wrong passwords.
+export const SUPER_ADMIN_MAX_ATTEMPTS = 2;
+export const SUPER_ADMIN_LOCK_MS = 5 * 60 * 1000;
 
 export const RECEIPT_STATUS = {
   PENDING_VERIFICATION: "PENDING_VERIFICATION",
@@ -55,7 +56,3 @@ export const RECEIPT_STATUS = {
 export const LOGIN_MAX_ATTEMPTS = 5;
 export const LOGIN_LOCK_MINUTES = 15;
 export const LOGIN_LOCK_MS = LOGIN_LOCK_MINUTES * 60 * 1000;
-
-// Default admin password for local dev when env var is not set.
-// In production (Railway) set ADMIN_PASSWORD env var to override.
-export const DEFAULT_ADMIN_PASSWORD = "jeumala26";
